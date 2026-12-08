@@ -1,0 +1,24 @@
+# Changelog
+
+## v0.3 Phase 1 prototype
+
+- Added KWin and Windows compositor feasibility research.
+- Added a native x64 controller, vertical hotkeys, tray controls and optional wrapping on the explicitly gated local build.
+- Added read-only and temporary-desktop diagnostics.
+- Preserved the v0.2 implementation and scripts in a separate backup.
+
+## v0.3 experimental GPU slide
+
+- Added an opt-out D3D11 and DirectComposition outgoing slide for the primary monitor.
+- Added instant fallback when a capture or composition step fails.
+
+## GPU Slide Preview 2
+
+- Added per-output capture and a shared DirectComposition start time where available.
+- Initialized GPU resources at startup and after display or work-area changes.
+- Replaced smoothstep with a 300 ms critically damped response.
+
+## GPU Slide Preview 3
+
+- Restored primary-monitor capture and the original 300 ms smoothstep curve as defaults after feedback that Preview 2 felt less smooth.
+- Kept multi-monitor animation available through --multi-monitor.
