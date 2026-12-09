@@ -22,3 +22,7 @@
 
 - Restored primary-monitor capture and the original 300 ms smoothstep curve as defaults after feedback that Preview 2 felt less smooth.
 - Kept multi-monitor animation available through --multi-monitor.
+
+## v0.3 startup build
+
+- Added a per-user Start with Windows tray toggle.

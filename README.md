@@ -11,3 +11,7 @@ The default restores the original Slide.exe preview's primary-monitor capture an
 Launch with --multi-monitor to try animation on all supported outputs using the same smoothstep curve. An output that cannot supply a frame switches instantly. Rotated outputs are skipped. The --instant flag disables animation and --wrap enables desktop wrapping.
 
 The build and navigation test passed. Visible smoothness and frame timing for this build remain unverified in the interactive desktop session. To uninstall, exit via the tray and delete the extracted folder.
+
+## Start with Windows
+
+Right-click the tray icon and select **Start with Windows** to launch the utility at sign-in. See [STARTUP.md](STARTUP.md) for setup and removal.

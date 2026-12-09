@@ -5,3 +5,4 @@ Install Visual Studio 2022 Build Tools with the MSVC x64 toolset and a Windows S
 The output is build\RanielVerticalDesktop-Slide2.exe. The executable uses inbox Windows libraries.
 
 
+

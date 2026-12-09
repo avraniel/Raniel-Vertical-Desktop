@@ -6,8 +6,9 @@ if not defined raniel_vs exit /b 1
 call "%raniel_vs%\Common7\Tools\VsDevCmd.bat" -arch=amd64
 if errorlevel 1 exit /b 1
 if not exist build mkdir build
-cl /nologo /std:c++20 /DUNICODE /D_UNICODE /EHsc /W4 /WX /O2 /MT /utf-8 /Fo:build\ /Fe:build\RanielVerticalDesktop-Slide3.exe src\main.cpp /link /SUBSYSTEM:WINDOWS ole32.lib user32.lib shell32.lib advapi32.lib d3d11.lib dxgi.lib dcomp.lib dwmapi.lib
+cl /nologo /std:c++20 /DUNICODE /D_UNICODE /EHsc /W4 /WX /O2 /MT /utf-8 /Fo:build\ /Fe:build\RanielVerticalDesktop-Startup.exe src\main.cpp /link /SUBSYSTEM:WINDOWS ole32.lib user32.lib shell32.lib advapi32.lib d3d11.lib dxgi.lib dcomp.lib dwmapi.lib
 exit /b %errorlevel%
+
 
 
 

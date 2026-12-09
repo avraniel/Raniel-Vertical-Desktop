@@ -9,7 +9,31 @@ constexpr wchar_t title[] = L"Raniel Vertical Desktop v0.3";
 constexpr UINT trayMessage = WM_APP + 1;
 constexpr UINT prepareSlide = WM_APP + 2;
 constexpr UINT_PTR slideTimer = 1;
-enum Action { previous = 1, next, create, closeDesktop, exitUtility };
+enum Action { previous = 1, next, create, closeDesktop, exitUtility, toggleStartup };
+constexpr wchar_t runKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+constexpr wchar_t startupName[] = L"RanielVerticalDesktop";
+
+bool StartsWithWindows() {
+    DWORD size = 0;
+    return RegGetValueW(HKEY_CURRENT_USER, runKey, startupName, RRF_RT_REG_SZ,
+        nullptr, nullptr, &size) == ERROR_SUCCESS;
+}
+
+LSTATUS SetStartup(bool enable, const std::wstring& options) {
+    if (!enable) {
+        const auto result = RegDeleteKeyValueW(HKEY_CURRENT_USER, runKey, startupName);
+        return result == ERROR_FILE_NOT_FOUND ? ERROR_SUCCESS : result;
+    }
+
+    wchar_t path[MAX_PATH]{};
+    const DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+    if (!length) return GetLastError();
+    if (length >= ARRAYSIZE(path)) return ERROR_FILENAME_EXCED_RANGE;
+    const std::wstring command = L"\"" + std::wstring(path, length) + L"\"" + options;
+    if (command.size() >= MAX_PATH) return ERROR_FILENAME_EXCED_RANGE;
+    return RegSetKeyValueW(HKEY_CURRENT_USER, runKey, startupName, REG_SZ, command.c_str(),
+        static_cast<DWORD>((command.size() + 1) * sizeof(wchar_t)));
+}
 struct Hotkey { Action action; UINT modifiers; UINT key; };
 constexpr UINT base = MOD_WIN | MOD_CONTROL | MOD_NOREPEAT;
 constexpr Hotkey keys[] = {
@@ -129,6 +153,19 @@ struct App {
     }
 
     void RunAction(Action action) {
+        if (action == toggleStartup) {
+            std::wstring options;
+            if (wrap) options += L" --wrap";
+            if (!animate) options += L" --instant";
+            if (slide.multiMonitor) options += L" --multi-monitor";
+            const auto result = SetStartup(!StartsWithWindows(), options);
+            if (result != ERROR_SUCCESS) {
+                wchar_t message[128]{};
+                swprintf_s(message, L"Could not change Start with Windows (error %ld).", result);
+                MessageBoxW(tray.hWnd, message, title, MB_OK | MB_ICONWARNING);
+            }
+            return;
+        }
         if (action == exitUtility) {
             DestroyWindow(tray.hWnd);
             return;
@@ -164,6 +201,8 @@ struct App {
         AppendMenuW(menu, MF_STRING, create, L"Create desktop");
         AppendMenuW(menu, MF_STRING, closeDesktop, L"Close current desktop");
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(menu, MF_STRING | (StartsWithWindows() ? MF_CHECKED : MF_UNCHECKED),
+            toggleStartup, L"Start with Windows");
         AppendMenuW(menu, MF_STRING, exitUtility, L"Exit");
         SetForegroundWindow(window);
         const auto action = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
