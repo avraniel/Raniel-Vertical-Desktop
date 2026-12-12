@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <windows.h>
 #include <servprov.h>
 #include <objectarray.h>
@@ -8,7 +8,7 @@
 using Microsoft::WRL::ComPtr;
 
 MIDL_INTERFACE("3F07F4BE-B107-441A-AF0F-39D82529072C")
-ShellDesktop : IUnknown {
+RanielDesktop : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE IsViewVisible(IUnknown*, BOOL*) = 0;
     virtual HRESULT STDMETHODCALLTYPE GetId(GUID*) = 0;
 };
@@ -17,20 +17,20 @@ ShellDesktop : IUnknown {
 MIDL_INTERFACE("53F5CA0B-158F-4124-900C-057158060B27")
 ShellDesktopManager : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE GetCount(int*) = 0;
-    virtual HRESULT STDMETHODCALLTYPE MoveViewToDesktop(IUnknown*, ShellDesktop*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE MoveViewToDesktop(IUnknown*, RanielDesktop*) = 0;
     virtual HRESULT STDMETHODCALLTYPE CanViewMoveDesktops(IUnknown*, BOOL*) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetCurrentDesktop(ShellDesktop**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetCurrentDesktop(RanielDesktop**) = 0;
     virtual HRESULT STDMETHODCALLTYPE GetDesktops(IObjectArray**) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetAdjacentDesktop(ShellDesktop*, int, ShellDesktop**) = 0;
-    virtual HRESULT STDMETHODCALLTYPE SwitchDesktop(ShellDesktop*) = 0;
-    virtual HRESULT STDMETHODCALLTYPE SwitchDesktopAndMoveForegroundView(ShellDesktop*) = 0;
-    virtual HRESULT STDMETHODCALLTYPE CreateDesktop(ShellDesktop**) = 0;
-    virtual HRESULT STDMETHODCALLTYPE MoveDesktop(ShellDesktop*, int) = 0;
-    virtual HRESULT STDMETHODCALLTYPE RemoveDesktop(ShellDesktop*, ShellDesktop*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetAdjacentDesktop(RanielDesktop*, int, RanielDesktop**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SwitchDesktop(RanielDesktop*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SwitchDesktopAndMoveForegroundView(RanielDesktop*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE CreateDesktop(RanielDesktop**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE MoveDesktop(RanielDesktop*, int) = 0;
+    virtual HRESULT STDMETHODCALLTYPE RemoveDesktop(RanielDesktop*, RanielDesktop*) = 0;
 };
 
 struct DesktopState {
-    std::vector<ComPtr<ShellDesktop>> desktops;
+    std::vector<ComPtr<RanielDesktop>> desktops;
     int current = -1;
 };
 
@@ -63,7 +63,7 @@ inline HRESULT Connect(ComPtr<ShellDesktopManager>& manager) {
 }
 
 inline HRESULT ReadDesktops(ShellDesktopManager& manager, DesktopState& state) {
-    ComPtr<ShellDesktop> current;
+    ComPtr<RanielDesktop> current;
     ComPtr<IObjectArray> desktops;
     GUID currentId{};
     UINT count = 0;
@@ -75,7 +75,7 @@ inline HRESULT ReadDesktops(ShellDesktopManager& manager, DesktopState& state) {
 
     state = {};
     for (UINT index = 0; index < count; ++index) {
-        ComPtr<ShellDesktop> desktop;
+        ComPtr<RanielDesktop> desktop;
         GUID id{};
         if (FAILED(hr = desktops->GetAt(index, IID_PPV_ARGS(&desktop))) ||
             FAILED(hr = desktop->GetId(&id))) return hr;
@@ -84,3 +84,4 @@ inline HRESULT ReadDesktops(ShellDesktopManager& manager, DesktopState& state) {
     }
     return state.current >= 0 ? S_OK : E_UNEXPECTED;
 }
+

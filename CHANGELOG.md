@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.12 — Changes since v0.3
+
+- Added adjustable duration, bounce, queued navigation and persistent infinite scrolling.
+- Added vertical Overview with wallpaper, window previews and mouse and keyboard navigation.
+- Changed the Overview shortcut to Win + Ctrl + Shift on release. Adding an arrow still creates or closes a desktop.
+- Added wallpaper source labels and checks for shortcut handling, timing and Overview rendering.
+
 ## v0.3 Phase 1 prototype
 
 - Added KWin and Windows compositor feasibility research.

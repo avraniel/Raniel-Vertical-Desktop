@@ -1,17 +1,28 @@
-# Raniel Vertical Desktop v0.3 — KWin Inspired
+# Raniel Vertical Desktop v0.12
 
-GPU Slide Preview 3 for Windows 11 x64. This build is gated to Windows build 26300.10075 because the virtual desktop controller uses a private Explorer API.
+A Windows 11 x64 tray utility for vertical desktop switching, animated transitions and a wallpaper-backed workspace overview.
 
-Build the executable with [BUILD.md](BUILD.md). Read [RESEARCH.md](RESEARCH.md) for feasibility and [PERFORMANCE.md](PERFORMANCE.md) for verification status.
+**Compatibility** is limited to Windows build 26300.10075. The desktop controller uses a private Explorer interface. See [RESEARCH.md](RESEARCH.md) for background.
 
-Exit the previous Raniel utility using its tray icon. Extract this ZIP and run RanielVerticalDesktop-Slide3.exe. Use Win+Ctrl+Down or Win+Ctrl+Up to navigate.
+## Getting started
 
-The default restores the original Slide.exe preview's primary-monitor capture and 300 ms smoothstep easing. Secondary monitors switch immediately. The outgoing frame slides away to reveal the live destination.
+1. [Build the app](BUILD.md) and exit any older version from its tray menu.
+2. Run `build\RanielVerticalDesktop-v0.12.exe`.
+3. Left-click the tray icon for Overview. Right-click for animation duration, bounce strength, infinite scrolling and [Start with Windows](STARTUP.md).
 
-Launch with --multi-monitor to try animation on all supported outputs using the same smoothstep curve. An output that cannot supply a frame switches instantly. Rotated outputs are skipped. The --instant flag disables animation and --wrap enables desktop wrapping.
+| Shortcut | Action |
+| --- | --- |
+| Win + Ctrl + Up / Down | Previous / next desktop |
+| Win + Ctrl + Shift | Toggle Overview on release |
+| Win + Ctrl + Shift + Down | Create a desktop |
+| Win + Ctrl + Shift + Up | Close the current desktop |
 
-The build and navigation test passed. Visible smoothness and frame timing for this build remain unverified in the interactive desktop session. To uninstall, exit via the tray and delete the extracted folder.
+Press and release all three modifiers without another key to toggle Overview. The keyboard hook tracks modifier state and cancels the gesture when another key is pressed. It does not record keystrokes.
 
-## Start with Windows
+In Overview, scroll or use the arrow keys to browse. Click a workspace or press Enter to switch. Esc closes Overview. Each card can show a representative window. Wallpaper selection and video frame capture depend on what Windows makes available.
 
-Right-click the tray icon and select **Start with Windows** to launch the utility at sign-in. See [STARTUP.md](STARTUP.md) for setup and removal.
+## Animation
+
+Rapid switches queue in order and skip intermediate bounces when another move is queued. Use `--multi-monitor` for additional displays, `--instant` to skip animations or `--wrap` to enable wrapping. Unsupported displays can switch instantly.
+
+The local build and automated checks passed. Live keyboard activation, wallpaper matching and animation smoothness still need interactive verification on the supported Windows build.
