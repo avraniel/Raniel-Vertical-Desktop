@@ -8,7 +8,12 @@
 #include "overview.h"
 #include "chord.h"
 namespace {
-constexpr wchar_t title[] = L"Raniel Vertical Desktop v0.12.1";
+constexpr wchar_t title[] = L"Raniel Vertical Desktop v0.12.2";
+HICON DesktopIcon(int pixels) {
+    return static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1),
+        IMAGE_ICON, pixels, pixels, LR_SHARED));
+}
+
 constexpr UINT trayMessage = WM_APP + 1;
 constexpr UINT prepareSlide = WM_APP + 2;
 constexpr UINT_PTR slideTimer = 1;
@@ -240,7 +245,7 @@ struct App {
         tray.hWnd = window;
         tray.uID = 1;
         tray.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
-        tray.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+        tray.hIcon = DesktopIcon(GetSystemMetrics(SM_CXSMICON));
         tray.uCallbackMessage = trayMessage;
         swprintf_s(tray.szTip, L"%s  |  %s", title, OverviewLabel());
         Shell_NotifyIconW(NIM_ADD, &tray);
@@ -514,6 +519,8 @@ int Run(HINSTANCE instance, PCWSTR command) {
     app.slide.multiMonitor = options.find(L" --multi-monitor ") != std::wstring::npos;
     app.taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
     WNDCLASSW cls{};
+    cls.hIcon = DesktopIcon(GetSystemMetrics(SM_CXICON));
+
     cls.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     cls.hInstance = instance;
     cls.lpszClassName = L"RanielVerticalDesktop03";
@@ -654,6 +661,19 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         return NavigationTest() && ParseTime(L"1,25") == 1250 && !ParseTime(L"3.1") &&
             !ParseTime(L"0.09") && !ParseTime(L"abc") && FindResourceW(instance, MAKEINTRESOURCEW(101), RT_DIALOG) ? 0 : 2;
     }
+    if (command == L"--test-icon") {
+        for (int pixels : {16,20,24,28,32,40,48,64,96,128,256}) {
+            ICONINFO info{};
+            if (!GetIconInfo(DesktopIcon(pixels), &info)) return 52;
+            BITMAP bitmap{};
+            const bool valid = GetObjectW(info.hbmColor, sizeof(bitmap), &bitmap) &&
+                bitmap.bmWidth == pixels && bitmap.bmHeight == pixels && bitmap.bmBitsPixel == 32;
+            DeleteObject(info.hbmColor);
+            DeleteObject(info.hbmMask);
+            if (!valid) return 53;
+        }
+        return 0;
+    }
     if (command == L"--test-build") {
         if (!SupportedBuild(L"26300",10075) || !SupportedBuild(L"26300",10251) ||
             SupportedBuild(L"26300",10252) || SupportedBuild(L"26100",10251)) return 50;
@@ -681,6 +701,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     CoUninitialize();
     return result;
 }
+
 
 
 

@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## v0.12.2
+
+- Added a stacked desktop icon for the system tray and executable, with 11 sizes for different display scales.
+
 ## v0.12.1
 
 - Allow Windows 26300.10251 through startup validation and retain 26300.10075.
@@ -38,4 +42,5 @@
 ## v0.3 startup build
 
 - Added a per-user Start with Windows tray toggle.
+
 
