@@ -41,7 +41,11 @@ inline int Adjacent(int current, int count, int direction, bool wrap) {
     return wrap ? (next + count) % count : -1;
 }
 
-inline HRESULT Connect(ComPtr<ShellDesktopManager>& manager) {
+inline bool SupportedBuild(PCWSTR family, DWORD revision) {
+    return wcscmp(family,L"26300")==0 && (revision==10075 || revision==10251);
+}
+
+inline HRESULT CheckWindowsBuild() {
     DWORD build = 0;
     DWORD size = sizeof(build);
     if (RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion",
@@ -52,7 +56,11 @@ inline HRESULT Connect(ComPtr<ShellDesktopManager>& manager) {
     if (RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion",
         L"CurrentBuild", RRF_RT_REG_SZ, nullptr, family, &size) != ERROR_SUCCESS)
         return E_NOTIMPL;
-    if (!(wcscmp(family, L"26300") == 0 && build == 10075)) return E_NOTIMPL;
+    return SupportedBuild(family,build) ? S_OK : E_NOTIMPL;
+}
+
+inline HRESULT Connect(ComPtr<ShellDesktopManager>& manager) {
+    if (FAILED(CheckWindowsBuild())) return E_NOTIMPL;
 
     constexpr GUID immersiveShell{0xc2f03a33, 0x21f5, 0x47fa, {0xb4,0xbb,0x15,0x63,0x62,0xa2,0xf2,0x39}};
     constexpr GUID desktopService{0xc5e0cdca, 0x7b6e, 0x41b2, {0x9f,0xc4,0xd9,0x39,0x75,0xcc,0x46,0x7b}};
@@ -84,4 +92,5 @@ inline HRESULT ReadDesktops(ShellDesktopManager& manager, DesktopState& state) {
     }
     return state.current >= 0 ? S_OK : E_UNEXPECTED;
 }
+
 

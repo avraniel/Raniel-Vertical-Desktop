@@ -8,8 +8,9 @@ if errorlevel 1 exit /b 1
 if not exist build mkdir build
 rc /nologo /fo build\settings.res src\settings.rc
 if errorlevel 1 exit /b 1
-cl /nologo /std:c++20 /DUNICODE /D_UNICODE /EHsc /W4 /WX /O2 /MT /utf-8 /Fo:build\ /Fe:build\RanielVerticalDesktop-v0.12.exe src\main.cpp build\settings.res /link /SUBSYSTEM:WINDOWS ole32.lib gdi32.lib msimg32.lib windowscodecs.lib user32.lib shell32.lib advapi32.lib d3d11.lib dxgi.lib dcomp.lib dwmapi.lib
+cl /nologo /std:c++20 /DUNICODE /D_UNICODE /EHsc /W4 /WX /O2 /MT /utf-8 /Fo:build\ /Fe:build\RanielVerticalDesktop-v0.12.1.exe src\main.cpp build\settings.res /link /SUBSYSTEM:WINDOWS ole32.lib gdi32.lib msimg32.lib windowscodecs.lib user32.lib shell32.lib advapi32.lib d3d11.lib dxgi.lib dcomp.lib dwmapi.lib
 exit /b %errorlevel%
+
 
 
 

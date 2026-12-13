@@ -8,7 +8,7 @@
 #include "overview.h"
 #include "chord.h"
 namespace {
-constexpr wchar_t title[] = L"Raniel Vertical Desktop v0.12";
+constexpr wchar_t title[] = L"Raniel Vertical Desktop v0.12.1";
 constexpr UINT trayMessage = WM_APP + 1;
 constexpr UINT prepareSlide = WM_APP + 2;
 constexpr UINT_PTR slideTimer = 1;
@@ -487,8 +487,14 @@ int Run(HINSTANCE instance, PCWSTR command) {
     if (wcscmp(command, L"--test-desktops") == 0) return SelfTest(true);
     const int probe = SelfTest(false);
     if (probe) {
-        MessageBoxW(nullptr, L"The virtual desktop backend is unavailable on this Windows build. Use Windows' default shortcuts.",
-            title, MB_OK | MB_ICONWARNING);
+        const wchar_t* reason = FAILED(CheckWindowsBuild()) ?
+            L"Could not verify a supported Windows build (26300.10075 or 26300.10251)." :
+            probe == 2 ? L"Explorer did not provide the virtual desktop interface." :
+            probe == 3 ? L"Explorer did not return a valid desktop list." :
+            L"The navigation self-test failed.";
+        wchar_t message[256]{};
+        swprintf_s(message, L"%s\nStartup check %d. Windows shortcuts remain available.", reason, probe);
+        MessageBoxW(nullptr, message, title, MB_OK | MB_ICONWARNING);
         return probe;
     }
     App app;
@@ -648,6 +654,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         return NavigationTest() && ParseTime(L"1,25") == 1250 && !ParseTime(L"3.1") &&
             !ParseTime(L"0.09") && !ParseTime(L"abc") && FindResourceW(instance, MAKEINTRESOURCEW(101), RT_DIALOG) ? 0 : 2;
     }
+    if (command == L"--test-build") {
+        if (!SupportedBuild(L"26300",10075) || !SupportedBuild(L"26300",10251) ||
+            SupportedBuild(L"26300",10252) || SupportedBuild(L"26100",10251)) return 50;
+        return SUCCEEDED(CheckWindowsBuild()) ? 0 : 51;
+    }
     if (command == L"--test-logic") {
         Slide test;
         test.Timing(false);
@@ -670,6 +681,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     CoUninitialize();
     return result;
 }
+
 
 
 

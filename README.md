@@ -1,13 +1,13 @@
-# Raniel Vertical Desktop v0.12
+﻿# Raniel Vertical Desktop v0.12.1
 
 A Windows 11 x64 tray utility for vertical desktop switching, animated transitions and a wallpaper-backed workspace overview.
 
-**Compatibility** is limited to Windows build 26300.10075. The desktop controller uses a private Explorer interface. See [RESEARCH.md](RESEARCH.md) for background.
+**Compatibility** is limited to Windows builds 26300.10075 and 26300.10251. The desktop controller uses a private Explorer interface. See [RESEARCH.md](RESEARCH.md) for background.
 
 ## Getting started
 
 1. [Build the app](BUILD.md) and exit any older version from its tray menu.
-2. Run `build\RanielVerticalDesktop-v0.12.exe`.
+2. Run `build\RanielVerticalDesktop-v0.12.1.exe`.
 3. Left-click the tray icon for Overview. Right-click for animation duration, bounce strength, infinite scrolling and [Start with Windows](STARTUP.md).
 
 | Shortcut | Action |
@@ -26,3 +26,4 @@ In Overview, scroll or use the arrow keys to browse. Click a workspace or press 
 Rapid switches queue in order and skip intermediate bounces when another move is queued. Use `--multi-monitor` for additional displays, `--instant` to skip animations or `--wrap` to enable wrapping. Unsupported displays can switch instantly.
 
 The local build and automated checks passed. Live keyboard activation, wallpaper matching and animation smoothness still need interactive verification on the supported Windows build.
+

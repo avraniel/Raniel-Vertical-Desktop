@@ -1,4 +1,9 @@
-# Changelog
+﻿# Changelog
+
+## v0.12.1
+
+- Allow Windows 26300.10251 through startup validation and retain 26300.10075.
+- Distinguish build validation, Explorer connection and desktop enumeration errors.
 
 ## v0.12 — Changes since v0.3
 
@@ -33,3 +38,4 @@
 ## v0.3 startup build
 
 - Added a per-user Start with Windows tray toggle.
+
