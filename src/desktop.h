@@ -41,22 +41,18 @@ inline int Adjacent(int current, int count, int direction, bool wrap) {
     return wrap ? (next + count) % count : -1;
 }
 
-inline bool SupportedBuild(PCWSTR family, DWORD revision) {
-    return wcscmp(family,L"26300")==0 && (revision==10075 || revision==10251);
+// Patch revisions change independently of the Explorer interface.
+inline bool SupportedBuild(PCWSTR family) {
+    return wcscmp(family,L"26300")==0;
 }
 
 inline HRESULT CheckWindowsBuild() {
-    DWORD build = 0;
-    DWORD size = sizeof(build);
-    if (RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion",
-        L"UBR", RRF_RT_REG_DWORD, nullptr, &build, &size) != ERROR_SUCCESS)
-        return E_NOTIMPL;
     wchar_t family[16]{};
-    size = sizeof(family);
+    DWORD size = sizeof(family);
     if (RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion",
         L"CurrentBuild", RRF_RT_REG_SZ, nullptr, family, &size) != ERROR_SUCCESS)
         return E_NOTIMPL;
-    return SupportedBuild(family,build) ? S_OK : E_NOTIMPL;
+    return SupportedBuild(family) ? S_OK : E_NOTIMPL;
 }
 
 inline HRESULT Connect(ComPtr<ShellDesktopManager>& manager) {
@@ -67,7 +63,10 @@ inline HRESULT Connect(ComPtr<ShellDesktopManager>& manager) {
     ComPtr<IServiceProvider> provider;
     HRESULT hr = CoCreateInstance(immersiveShell, nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&provider));
     if (FAILED(hr)) return hr;
-    return provider->QueryService(desktopService, IID_PPV_ARGS(&manager));
+    if (!provider) return E_UNEXPECTED;
+    hr = provider->QueryService(desktopService, IID_PPV_ARGS(&manager));
+    if (FAILED(hr)) return hr;
+    return manager ? S_OK : E_UNEXPECTED;
 }
 
 inline HRESULT ReadDesktops(ShellDesktopManager& manager, DesktopState& state) {
@@ -76,21 +75,31 @@ inline HRESULT ReadDesktops(ShellDesktopManager& manager, DesktopState& state) {
     GUID currentId{};
     UINT count = 0;
     HRESULT hr;
-    if (FAILED(hr = manager.GetCurrentDesktop(&current)) ||
-        FAILED(hr = current->GetId(&currentId)) ||
-        FAILED(hr = manager.GetDesktops(&desktops)) ||
-        FAILED(hr = desktops->GetCount(&count))) return hr;
+    if (FAILED(hr = manager.GetCurrentDesktop(&current))) return hr;
+    if (!current) return E_UNEXPECTED;
+    if (FAILED(hr = current->GetId(&currentId))) return hr;
+    if (IsEqualGUID(currentId,GUID_NULL)) return E_UNEXPECTED;
+    if (FAILED(hr = manager.GetDesktops(&desktops))) return hr;
+    if (!desktops) return E_UNEXPECTED;
+    if (FAILED(hr = desktops->GetCount(&count))) return hr;
+    if (!count || count > INT_MAX) return E_UNEXPECTED;
 
     state = {};
     for (UINT index = 0; index < count; ++index) {
         ComPtr<RanielDesktop> desktop;
         GUID id{};
-        if (FAILED(hr = desktops->GetAt(index, IID_PPV_ARGS(&desktop))) ||
-            FAILED(hr = desktop->GetId(&id))) return hr;
-        if (IsEqualGUID(id, currentId)) state.current = static_cast<int>(index);
+        if (FAILED(hr = desktops->GetAt(index, IID_PPV_ARGS(&desktop)))) return hr;
+        if (!desktop) return E_UNEXPECTED;
+        if (FAILED(hr = desktop->GetId(&id))) return hr;
+        if (IsEqualGUID(id,GUID_NULL)) return E_UNEXPECTED;
+        if (IsEqualGUID(id, currentId)) {
+            if (state.current >= 0) return E_UNEXPECTED;
+            state.current = static_cast<int>(index);
+        }
         state.desktops.push_back(std::move(desktop));
     }
     return state.current >= 0 ? S_OK : E_UNEXPECTED;
 }
+
 
 

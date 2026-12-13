@@ -8,7 +8,7 @@
 #include "overview.h"
 #include "chord.h"
 namespace {
-constexpr wchar_t title[] = L"Raniel Vertical Desktop v0.12.2";
+constexpr wchar_t title[] = L"Raniel Vertical Desktop v0.13";
 HICON DesktopIcon(int pixels) {
     return static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1),
         IMAGE_ICON, pixels, pixels, LR_SHARED));
@@ -89,6 +89,36 @@ LSTATUS SetStartup(bool enable, const std::wstring& options) {
     return RegSetKeyValueW(HKEY_CURRENT_USER, runKey, startupName, REG_SZ, command.c_str(),
         static_cast<DWORD>((command.size() + 1) * sizeof(wchar_t)));
 }
+bool PreviousStartup(const std::wstring& command, std::wstring& flags) {
+    if (command.empty() || command.front()!=L'"') return false;
+    const auto end=command.find(L'"',1);
+    if (end==std::wstring::npos) return false;
+    const auto path=command.substr(1,end-1);
+    const auto file=path.substr(path.find_last_of(L"\\")+1);
+    const std::wstring prefix=L"RanielVerticalDesktop-v";
+    if (file.size()<=prefix.size()+4 || file.compare(0,prefix.size(),prefix) ||
+        file.substr(file.size()-4)!=L".exe") return false;
+    const auto version=file.substr(prefix.size(),file.size()-prefix.size()-4);
+    if (version.find_first_not_of(L"0123456789.")!=std::wstring::npos) return false;
+    flags=command.substr(end+1);
+    return flags.empty() || flags.front()==L' ';
+}
+
+void UpdateExistingStartup() {
+    wchar_t entry[MAX_PATH]{}, path[MAX_PATH]{};
+    DWORD bytes=sizeof(entry);
+    if (RegGetValueW(HKEY_CURRENT_USER,runKey,startupName,RRF_RT_REG_SZ,
+        nullptr,entry,&bytes)!=ERROR_SUCCESS) return;
+    std::wstring flags;
+    if (!PreviousStartup(entry,flags)) return;
+    const auto length=GetModuleFileNameW(nullptr,path,ARRAYSIZE(path));
+    if (!length || length>=ARRAYSIZE(path)) return;
+    const auto updated=L"\""+std::wstring(path)+L"\""+flags;
+    if (updated!=entry && SetStartup(true,flags)!=ERROR_SUCCESS)
+        MessageBoxW(nullptr,L"Could not update the existing startup path. Toggle Start with Windows off and on.",
+            title,MB_ICONWARNING);
+}
+
 struct Hotkey { Action action; UINT modifiers; UINT key; };
 constexpr UINT base = MOD_WIN | MOD_CONTROL | MOD_NOREPEAT;
 constexpr Hotkey keys[] = {
@@ -487,13 +517,25 @@ LRESULT CALLBACK WindowProc(HWND window, UINT msg, WPARAM wparam, LPARAM lparam)
     return DefWindowProcW(window, msg, wparam, lparam);
 }
 
+template<class Check, class Wait>
+int WaitForExplorer(Check check, Wait wait) {
+    for (unsigned attempt=0;;++attempt) {
+        int result=check();
+        if (result==0 || result==1 || attempt>=20) return result;
+        wait();
+    }
+}
+
 int Run(HINSTANCE instance, PCWSTR command) {
     if (wcscmp(command, L"--probe") == 0) return SelfTest(false);
     if (wcscmp(command, L"--test-desktops") == 0) return SelfTest(true);
-    const int probe = SelfTest(false);
+    const int probe = FAILED(CheckWindowsBuild()) ? 14 : WaitForExplorer([] {
+        return ShellAvailable() ? SelfTest(false) : 13;
+    }, [] { Sleep(1000); });
     if (probe) {
-        const wchar_t* reason = FAILED(CheckWindowsBuild()) ?
-            L"Could not verify a supported Windows build (26300.10075 or 26300.10251)." :
+        const wchar_t* reason = probe == 14 ?
+            L"This version supports Windows build 26300 and its servicing updates." :
+            probe == 13 ? L"Explorer is unavailable in this session. Start the app from your desktop." :
             probe == 2 ? L"Explorer did not provide the virtual desktop interface." :
             probe == 3 ? L"Explorer did not return a valid desktop list." :
             L"The navigation self-test failed.";
@@ -547,6 +589,7 @@ int Run(HINSTANCE instance, PCWSTR command) {
     }
     app.RegisterOverview(window);
     app.AddTray(window);
+    UpdateExistingStartup();
     if (!app.shortcut) MessageBoxW(nullptr,
         L"Win+Ctrl+Shift unavailable. Left-click the tray icon for Overview.", title, MB_ICONINFORMATION);
     if (app.animate && app.slide.multiMonitor) PostMessageW(window, prepareSlide, 0, 0);
@@ -675,8 +718,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         return 0;
     }
     if (command == L"--test-build") {
-        if (!SupportedBuild(L"26300",10075) || !SupportedBuild(L"26300",10251) ||
-            SupportedBuild(L"26300",10252) || SupportedBuild(L"26100",10251)) return 50;
+        if (!SupportedBuild(L"26300") || SupportedBuild(L"26301") ||
+            SupportedBuild(L"26100") || SupportedBuild(L"")) return 50;
+        std::wstring flags;
+        if (PreviousStartup(L"",flags) || PreviousStartup(L"\"other.exe\"",flags) ||
+            !PreviousStartup(L"\"C:\\My Apps\\RanielVerticalDesktop-v0.12.2.exe\" --multi-monitor",flags)
+            || flags!=L" --multi-monitor") return 57;
+        int tries=0, waits=0;
+        const int results[]={13,2,3,0};
+        if (WaitForExplorer([&]{return results[tries++];},[&]{++waits;}) != 0 || waits!=3) return 54;
+        waits=0;
+        if (WaitForExplorer([]{return 13;},[&]{++waits;}) != 13 || waits!=20) return 55;
+        if (WaitForExplorer([]{return 1;},[&]{++waits;}) != 1 || waits!=20) return 56;
         return SUCCEEDED(CheckWindowsBuild()) ? 0 : 51;
     }
     if (command == L"--test-logic") {
@@ -693,7 +746,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         for (Action key : {next, next, previous}) simulated.RunAction(key);
         return NavigationTest() && simulated.pending == std::deque<Action>{next, next, previous} ? 0 : 1;
     }
-    if (!ShellAvailable()) return 13;
+    if ((command == L"--probe" || command == L"--test-desktops") && !ShellAvailable()) return 13;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(hr)) return 12;
@@ -701,6 +754,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     CoUninitialize();
     return result;
 }
+
+
 
 
 

@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## v0.13
+
+- Check Explorer compatibility at startup across Windows 26300 servicing revisions.
+- Retry Explorer initialization during sign-in and preserve existing startup preferences when upgrading.
+
 ## v0.12.2
 
 - Added a stacked desktop icon for the system tray and executable, with 11 sizes for different display scales.
@@ -42,5 +47,6 @@
 ## v0.3 startup build
 
 - Added a per-user Start with Windows tray toggle.
+
 
 
