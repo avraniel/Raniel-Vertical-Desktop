@@ -8,7 +8,7 @@
 #include "overview.h"
 #include "chord.h"
 namespace {
-constexpr wchar_t title[] = L"Raniel Vertical Desktop v0.13";
+constexpr wchar_t title[] = L"Raniel Vertical Desktop v0.13.1";
 HICON DesktopIcon(int pixels) {
     return static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1),
         IMAGE_ICON, pixels, pixels, LR_SHARED));
@@ -86,8 +86,15 @@ LSTATUS SetStartup(bool enable, const std::wstring& options) {
     if (length >= ARRAYSIZE(path)) return ERROR_FILENAME_EXCED_RANGE;
     const std::wstring command = L"\"" + std::wstring(path, length) + L"\"" + options;
     if (command.size() >= MAX_PATH) return ERROR_FILENAME_EXCED_RANGE;
-    return RegSetKeyValueW(HKEY_CURRENT_USER, runKey, startupName, REG_SZ, command.c_str(),
+    const auto status=RegSetKeyValueW(HKEY_CURRENT_USER, runKey, startupName, REG_SZ, command.c_str(),
         static_cast<DWORD>((command.size() + 1) * sizeof(wchar_t)));
+    if (status!=ERROR_SUCCESS) return status;
+    wchar_t saved[MAX_PATH]{};
+    DWORD bytes=sizeof(saved);
+    const auto check=RegGetValueW(HKEY_CURRENT_USER,runKey,startupName,RRF_RT_REG_SZ,
+        nullptr,saved,&bytes);
+    if (check!=ERROR_SUCCESS) return check;
+    return command==saved ? ERROR_SUCCESS : ERROR_INVALID_DATA;
 }
 bool PreviousStartup(const std::wstring& command, std::wstring& flags) {
     if (command.empty() || command.front()!=L'"') return false;
@@ -102,6 +109,41 @@ bool PreviousStartup(const std::wstring& command, std::wstring& flags) {
     if (version.find_first_not_of(L"0123456789.")!=std::wstring::npos) return false;
     flags=command.substr(end+1);
     return flags.empty() || flags.front()==L' ';
+}
+
+bool StartupDisabled() {
+    BYTE data[64]{};
+    DWORD bytes=sizeof(data);
+    return RegGetValueW(HKEY_CURRENT_USER,
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run",
+        startupName,RRF_RT_REG_BINARY,nullptr,data,&bytes)==ERROR_SUCCESS &&
+        bytes>0 && (data[0]==3 || data[0]==7);
+}
+
+std::wstring StartupOptions(const std::wstring& previous) {
+    std::wstring flags;
+    if (!PreviousStartup(previous, flags)) return {};
+    flags+=L" ";
+    std::wstring result;
+    for (auto option : {L" --instant", L" --multi-monitor", L" --wrap"})
+        if (flags.find(std::wstring(option)+L" ")!=std::wstring::npos) result+=option;
+    return result;
+}
+
+void RepairStartup(const std::wstring& flags) {
+    const auto result=SetStartup(true,flags);
+    if (result!=ERROR_SUCCESS) {
+        wchar_t message[128]{};
+        swprintf_s(message,L"Startup registration failed (Windows error %ld).",result);
+        MessageBoxW(nullptr,message,title,MB_ICONWARNING);
+    } else if (StartupDisabled()) {
+        MessageBoxW(nullptr,L"Windows has disabled this startup app. Turn on RanielVerticalDesktop in Startup Apps.",
+            title,MB_ICONWARNING);
+        ShellExecuteW(nullptr,L"open",L"ms-settings:startupapps",nullptr,nullptr,SW_SHOWNORMAL);
+    } else {
+        MessageBoxW(nullptr,L"Start with Windows is registered for this account. The startup path was verified.",
+            title,MB_ICONINFORMATION);
+    }
 }
 
 void UpdateExistingStartup() {
@@ -309,6 +351,10 @@ struct App {
             return;
         }
         if (action == toggleStartup) {
+            if (StartupDisabled() && StartsWithWindows()) {
+                ShellExecuteW(nullptr,L"open",L"ms-settings:startupapps",nullptr,nullptr,SW_SHOWNORMAL);
+                return;
+            }
             std::wstring options;
 
             if (!animate) options += L" --instant";
@@ -397,7 +443,7 @@ struct App {
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(menu, MF_STRING | (wrap ? MF_CHECKED : MF_UNCHECKED),
             toggleWrap, L"Infinite scrolling");
-        AppendMenuW(menu, MF_STRING | (StartsWithWindows() ? MF_CHECKED : MF_UNCHECKED),
+        AppendMenuW(menu, MF_STRING | (StartsWithWindows() && !StartupDisabled() ? MF_CHECKED : MF_UNCHECKED),
             toggleStartup, L"Start with Windows");
         AppendMenuW(menu, MF_STRING, exitUtility, L"Exit");
         SetForegroundWindow(window);
@@ -521,7 +567,7 @@ template<class Check, class Wait>
 int WaitForExplorer(Check check, Wait wait) {
     for (unsigned attempt=0;;++attempt) {
         int result=check();
-        if (result==0 || result==1 || attempt>=20) return result;
+        if (result==0 || result==1 || attempt>=60) return result;
         wait();
     }
 }
@@ -552,7 +598,22 @@ int Run(HINSTANCE instance, PCWSTR command) {
         for (UINT level : bounceLevels)
             if (level == savedBounce) app.slide.bouncePercent = level;
     }
-    const std::wstring options = L" " + std::wstring(command) + L" ";
+    const bool repair=wcscmp(command,L"--repair-startup")==0;
+    std::wstring flags=command;
+    if (repair) {
+        wchar_t previousEntry[MAX_PATH]{};
+        DWORD bytesNeeded=sizeof(previousEntry);
+        const auto status=RegGetValueW(HKEY_CURRENT_USER,runKey,startupName,RRF_RT_REG_SZ,
+            nullptr,previousEntry,&bytesNeeded);
+        std::wstring oldFlags;
+        if ((status==ERROR_SUCCESS && !PreviousStartup(previousEntry,oldFlags)) ||
+            (status!=ERROR_SUCCESS && status!=ERROR_FILE_NOT_FOUND && status!=ERROR_PATH_NOT_FOUND)) {
+            MessageBoxW(nullptr,L"Existing startup entry could not be verified. No changes were made.",title,MB_ICONWARNING);
+            return 15;
+        }
+        flags=StartupOptions(previousEntry);
+    }
+    const std::wstring options = L" " + flags + L" ";
     DWORD savedWrap{}, wrapBytes = sizeof(savedWrap);
     app.wrap = options.find(L" --wrap ") != std::wstring::npos ||
         (RegGetValueW(HKEY_CURRENT_USER, settings, L"Wrap", RRF_RT_REG_DWORD,
@@ -589,7 +650,8 @@ int Run(HINSTANCE instance, PCWSTR command) {
     }
     app.RegisterOverview(window);
     app.AddTray(window);
-    UpdateExistingStartup();
+    if (repair) RepairStartup(flags);
+    else UpdateExistingStartup();
     if (!app.shortcut) MessageBoxW(nullptr,
         L"Win+Ctrl+Shift unavailable. Left-click the tray icon for Overview.", title, MB_ICONINFORMATION);
     if (app.animate && app.slide.multiMonitor) PostMessageW(window, prepareSlide, 0, 0);
@@ -724,12 +786,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (PreviousStartup(L"",flags) || PreviousStartup(L"\"other.exe\"",flags) ||
             !PreviousStartup(L"\"C:\\My Apps\\RanielVerticalDesktop-v0.12.2.exe\" --multi-monitor",flags)
             || flags!=L" --multi-monitor") return 57;
+        if (!StartupOptions(L"").empty() ||
+            StartupOptions(L"\"C:\\Tools\\RanielVerticalDesktop-v0.13.exe\" --multi-monitor --instant --repair-startup")
+                != L" --instant --multi-monitor") return 58;
         int tries=0, waits=0;
         const int results[]={13,2,3,0};
         if (WaitForExplorer([&]{return results[tries++];},[&]{++waits;}) != 0 || waits!=3) return 54;
         waits=0;
-        if (WaitForExplorer([]{return 13;},[&]{++waits;}) != 13 || waits!=20) return 55;
-        if (WaitForExplorer([]{return 1;},[&]{++waits;}) != 1 || waits!=20) return 56;
+        if (WaitForExplorer([]{return 13;},[&]{++waits;}) != 13 || waits!=60) return 55;
+        if (WaitForExplorer([]{return 1;},[&]{++waits;}) != 1 || waits!=60) return 56;
         return SUCCEEDED(CheckWindowsBuild()) ? 0 : 51;
     }
     if (command == L"--test-logic") {
@@ -754,6 +819,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     CoUninitialize();
     return result;
 }
+
 
 
 

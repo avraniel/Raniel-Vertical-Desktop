@@ -1,5 +1,9 @@
 ﻿# Changelog
 
+## v0.13.1
+
+- Add sign-in startup repair with path verification and wait up to 60 seconds for Explorer.
+
 ## v0.13
 
 - Check Explorer compatibility at startup across Windows 26300 servicing revisions.
@@ -47,6 +51,7 @@
 ## v0.3 startup build
 
 - Added a per-user Start with Windows tray toggle.
+
 
 
 
